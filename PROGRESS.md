@@ -9,7 +9,8 @@ Work log for the Telegram voice transcriber bot (Groq Whisper + Oracle Cloud Alw
 - [x] `Dockerfile`, `docker-compose.yml`
 - [x] `README.md` with setup + deployment guide
 - [x] Static checks (install deps, import/compile)
-- [ ] Local test with real tokens (user: needs BOT_TOKEN + GROQ_API_KEY)
+- [x] Local test with real tokens (user confirmed working bot)
+- [x] Commit on branch `feat/local-bot` (719c8c5)
 - [ ] Deploy to Oracle VM (user)
 
 ## Log
@@ -26,3 +27,5 @@ Work log for the Telegram voice transcriber bot (Groq Whisper + Oracle Cloud Alw
 - Started bot locally with long polling — running. Waiting for user's test voice message.
 - Fix: running `bot/main.py` directly as a file (VS Code Run) failed with `ModuleNotFoundError: No module named 'bot'`. Added a `sys.path` fallback when `__package__` is empty; both `python bot/main.py` and `python -m bot.main` now work. Stopped Claude's background instance so the user can run their own (only one poller allowed).
 - Transcript replies now render as a code block: user's ```` ``` ```` wrapper showed literally because no parse_mode was set. Switched to `parse_mode=HTML` with `<pre>` + `html.escape()`. HTML was chosen over MarkdownV2, which breaks on unescaped `_ * . ` in transcripts.
+- README.md was UTF-16 (from the initial commit), so git treated it as binary. Converted it to UTF-8.
+- Committed the working local bot on branch `feat/local-bot` (719c8c5). Excluded `.env` and `.venv` via .gitignore. Not pushed yet.
