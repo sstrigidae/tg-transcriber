@@ -72,7 +72,10 @@ def _split(text: str, limit: int = TELEGRAM_MAX_MESSAGE) -> list[str]:
 
 
 def _is_allowed(message: Message) -> bool:
-    if not config.allowed_user_ids:
+    """No lists set → everyone. Otherwise the sender's ID or the chat's ID must be listed."""
+    if not config.allowed_user_ids and not config.allowed_chat_ids:
+        return True
+    if message.chat.id in config.allowed_chat_ids:
         return True
     return message.from_user is not None and message.from_user.id in config.allowed_user_ids
 
@@ -83,14 +86,35 @@ async def cmd_start(message: Message) -> None:
     await message.answer(HELP_TEXT)
 
 
+@router.message(Command("id"))
+async def cmd_id(message: Message) -> None:
+    uid = message.from_user.id if message.from_user else "?"
+    await message.answer(f"Chat ID: <code>{message.chat.id}</code>\nYour ID: <code>{uid}</code>", parse_mode=ParseMode.HTML)
+
+
+# Groups: auto-transcribe voice notes and round videos only (not music/files).
+@router.message(F.chat.type.in_({"group", "supergroup"}), F.voice | F.video_note)
+async def handle_group_voice(message: Message, bot: Bot) -> None:
+    if not _is_allowed(message):
+        log.info("Ignoring voice in non-allowed group %s (%s)", message.chat.id, message.chat.title)
+        return
+    await _transcribe_and_reply(message, bot, quiet=True)
+
+
 @router.message(
-    F.voice | F.audio | F.video_note | (F.document & F.document.mime_type.startswith("audio/"))
+    F.chat.type == "private",
+    F.voice | F.audio | F.video_note | (F.document & F.document.mime_type.startswith("audio/")),
 )
 async def handle_audio(message: Message, bot: Bot) -> None:
     if not _is_allowed(message):
         uid = message.from_user.id if message.from_user else "?"
         await message.reply(f"⛔ Немає доступу. Ваш ID: {uid}")
         return
+    await _transcribe_and_reply(message, bot, quiet=False)
+
+
+async def _transcribe_and_reply(message: Message, bot: Bot, quiet: bool) -> None:
+    """quiet=True (groups): don't post "no speech recognised" noise."""
 
     if message.voice:
         media, filename = message.voice, "voice.ogg"
@@ -112,7 +136,11 @@ async def handle_audio(message: Message, bot: Bot) -> None:
             buf = BytesIO()
             await bot.download(media, destination=buf)
 
-            kwargs = {"language": config.language} if config.language else {}
+            kwargs = {}
+            if config.language:
+                kwargs["language"] = config.language
+            if config.prompt:
+                kwargs["prompt"] = config.prompt
             result = await groq.audio.transcriptions.create(
                 file=(filename, buf.getvalue()),
                 model=config.model,
@@ -126,14 +154,15 @@ async def handle_audio(message: Message, bot: Bot) -> None:
         return
 
     if not text:
-        await message.reply("🤷 Мовлення не розпізнано.")
+        if not quiet:
+            await message.reply("🤷 Мовлення не розпізнано.")
         return
 
     for chunk in _split(text):
         await message.reply(f"<pre>{html.escape(chunk)}</pre>", parse_mode=ParseMode.HTML)
 
 
-@router.message()
+@router.message(F.chat.type == "private")
 async def fallback(message: Message) -> None:
     await message.answer("🎙 Надішліть або перешліть мені голосове чи аудіоповідомлення.")
 

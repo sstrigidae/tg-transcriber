@@ -51,6 +51,15 @@ Forward a voice message to your bot and you should get the text back.
 
 **After you get the VM:** upgrade the account to **Pay As You Go** under **Billing → Upgrade and Manage Payment**, and set a budget alert. Always Free resources stay $0, and the upgrade stops Oracle from reclaiming the VM when it is idle. Also, never click **Stop** on the VM. Reboot is fine, but a stopped VM may not get capacity again.
 
+## Use it in a group chat
+The bot automatically transcribes **every voice message and round video** in the group and replies to each one with the text. Audio files and music are ignored.
+
+1. In **@BotFather**, send `/setprivacy`, choose your bot and pick **Disable**. Otherwise bots in groups only see commands, not voice messages.
+2. Add the bot to the group. If it was already in the group, **remove it and add it again**, because the privacy change only applies after re-adding. Making the bot an admin also works.
+3. If you've set `ALLOWED_USER_IDS`, send `/id` in the group and add the chat ID it shows (a negative number) to `ALLOWED_CHAT_IDS` in `.env`. Then restart the bot. Without this, only voices from listed users are transcribed.
+
+Every voice in the group uses your Groq free quota, so for busy groups check the limits at the bottom of this README.
+
 ## 3. Deploy to Oracle Cloud Always Free
 1. Sign up at https://www.oracle.com/cloud/free/. A card is needed for identity verification only, and Always Free resources are never charged.
 2. Go to **Compute → Instances → Create instance**:
@@ -91,7 +100,9 @@ cd tg-transcriber && git pull && docker compose up -d --build
 | `BOT_TOKEN` | yes | Token from @BotFather |
 | `GROQ_API_KEY` | yes | Groq API key |
 | `ALLOWED_USER_IDS` | no | Comma-separated Telegram user IDs allowed to use the bot. If empty, anyone can use it. A blocked user is shown their ID by the bot. |
+| `ALLOWED_CHAT_IDS` | no | Comma-separated group chat IDs where everyone's voices are transcribed. Get one with `/id` in the group. |
 | `TRANSCRIBE_LANGUAGE` | no | ISO-639-1 language hint, `uk` by default. Empty means auto-detect. |
+| `TRANSCRIBE_PROMPT` | no | Example text in the style you want. Whisper imitates its spelling and punctuation, and recognises any names or terms it mentions. The default is a short Ukrainian sentence. Set it to empty to turn this off. |
 | `GROQ_MODEL` | no | `whisper-large-v3` (default, most accurate) or `whisper-large-v3-turbo` (faster, a bit less accurate) |
 
 ## Limits
