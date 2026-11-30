@@ -31,5 +31,5 @@ def load_config() -> Config:
         groq_api_key=_require("GROQ_API_KEY"),
         allowed_user_ids=allowed,
         language=os.getenv("TRANSCRIBE_LANGUAGE", "uk").strip() or None,
-        model=os.getenv("GROQ_MODEL", "whisper-large-v3-turbo").strip(),
+        model=os.getenv("GROQ_MODEL", "whisper-large-v3").strip(),
     )

@@ -2,7 +2,7 @@
 
 A free Telegram bot that turns voice messages into text. You forward it a voice note, an audio file or a round video note, and it replies with the transcription.
 
-- **Speech-to-text:** the [Groq](https://console.groq.com) Whisper API (`whisper-large-v3-turbo`, free tier)
+- **Speech-to-text:** the [Groq](https://console.groq.com) Whisper API (`whisper-large-v3`, free tier)
 - **Bot framework:** [aiogram 3](https://docs.aiogram.dev), using long polling, so you need no domain, HTTPS or open ports
 - **Hosting:** an Oracle Cloud Always Free VM running Docker, so it costs $0
 
@@ -22,6 +22,35 @@ python -m bot.main
 ```
 Forward a voice message to your bot and you should get the text back.
 
+## Grab a VM with the retry script (when Oracle is out of capacity)
+[scripts/oci_grab_instance.py](scripts/oci_grab_instance.py) keeps trying to create the VM, by default every 60 seconds. It tries **A1.Flex (ARM)** first, then **E2.1.Micro (AMD)**, and stops as soon as one is created. Then it prints the VM's public IP.
+
+**One-time setup (Windows):**
+1. **SSH key** (skip this if you already have `C:\Users\<you>\.ssh\id_ed25519.pub`):
+   ```powershell
+   ssh-keygen -t ed25519
+   ```
+2. **Oracle API key:** in the Oracle Console, click the profile icon (top right) and go to **My profile → API keys → Add API key → Generate API key pair**.
+   - Download the **private key** and save it as `C:\Users\<you>\.oci\oci_api_key.pem`.
+   - Click **Add**, then copy the **Configuration file preview** into `C:\Users\<you>\.oci\config` (no file extension).
+   - In that file, set `key_file=C:\Users\<you>\.oci\oci_api_key.pem`.
+3. **A public subnet:** if you haven't made one, go to **Networking → Virtual cloud networks → Start VCN Wizard → Create VCN with Internet Connectivity** and accept the defaults.
+4. **Install the dependencies:**
+   ```powershell
+   .venv\Scripts\pip install -r scripts\requirements.txt
+   ```
+
+**Run it:**
+```powershell
+.venv\Scripts\python scripts\oci_grab_instance.py --ssh-key $HOME\.ssh\id_ed25519.pub --notify-chat-id <your Telegram user ID>
+```
+- `--notify-chat-id` is optional. With it, your bot messages you once the VM is ready. Send `/start` to the bot first, and get your user ID from @userinfobot.
+- `--shapes micro` tries only the AMD Micro shape, and `--shapes a1` only ARM.
+- Stop it any time with Ctrl+C. Running it twice is safe, because it skips creation if an instance named `tg-transcriber` already exists.
+- Leave it running overnight. Keep your PC awake while plugged in with `powercfg /change standby-timeout-ac 0`, and when done restore sleep with `powercfg /change standby-timeout-ac 30`.
+
+**After you get the VM:** upgrade the account to **Pay As You Go** under **Billing → Upgrade and Manage Payment**, and set a budget alert. Always Free resources stay $0, and the upgrade stops Oracle from reclaiming the VM when it is idle. Also, never click **Stop** on the VM. Reboot is fine, but a stopped VM may not get capacity again.
+
 ## 3. Deploy to Oracle Cloud Always Free
 1. Sign up at https://www.oracle.com/cloud/free/. A card is needed for identity verification only, and Always Free resources are never charged.
 2. Go to **Compute → Instances → Create instance**:
@@ -29,6 +58,7 @@ Forward a voice message to your bot and you should get the text back.
    - Shape: **VM.Standard.E2.1.Micro** (AMD) or **VM.Standard.A1.Flex** (ARM, 1 OCPU / 6 GB is plenty). Both are labelled "Always Free".
    - Upload or generate an SSH key, then create the instance and copy its **public IP**.
    - You don't need to open any ports, because the bot only makes outgoing connections.
+   - If you get **"Out of host capacity"**, use the retry script below.
 3. Connect to the VM and install Docker:
    ```bash
    ssh ubuntu@<PUBLIC_IP>
@@ -62,7 +92,7 @@ cd tg-transcriber && git pull && docker compose up -d --build
 | `GROQ_API_KEY` | yes | Groq API key |
 | `ALLOWED_USER_IDS` | no | Comma-separated Telegram user IDs allowed to use the bot. If empty, anyone can use it. A blocked user is shown their ID by the bot. |
 | `TRANSCRIBE_LANGUAGE` | no | ISO-639-1 language hint, `uk` by default. Empty means auto-detect. |
-| `GROQ_MODEL` | no | `whisper-large-v3-turbo` (default, fast) or `whisper-large-v3` (somewhat more accurate) |
+| `GROQ_MODEL` | no | `whisper-large-v3` (default, most accurate) or `whisper-large-v3-turbo` (faster, a bit less accurate) |
 
 ## Limits
 - Telegram bots can download files up to **20 MB**, so larger files are rejected with a message.

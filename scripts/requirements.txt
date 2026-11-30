@@ -1,0 +1,2 @@
+oci>=2.130
+python-dotenv>=1.0
